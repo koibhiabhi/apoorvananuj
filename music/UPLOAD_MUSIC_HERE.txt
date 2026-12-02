@@ -1,0 +1,1 @@
+Upload your wedding music into this folder. The site plays the first supported audio file it finds.

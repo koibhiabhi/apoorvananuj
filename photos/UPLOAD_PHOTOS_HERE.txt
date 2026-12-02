@@ -1,0 +1,1 @@
+Upload all wedding photos into this folder. Supported: JPG, JPEG, PNG, WEBP, GIF.
