@@ -2,7 +2,7 @@
 (() => {
   "use strict";
 
-  const INTERVAL = 6000;
+  const INTERVAL = 3000;
 
   const IMAGE_EXTENSIONS = /\.(jpe?g|png|webp|gif)$/i;
   const AUDIO_EXTENSIONS = /\.(mp3|m4a|aac|wav|ogg|flac)$/i;
