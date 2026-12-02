@@ -17,11 +17,15 @@
   let photos = [];
   let current = 0;
   let showingA = true;
-  let audioReady = false;
   let audioUnlocked = false;
+
+  // ----------------------------------
+  // GITHUB REPOSITORY DETAILS
+  // ----------------------------------
 
   function getRepositoryDetails() {
     const host = window.location.hostname;
+
     const parts = window.location.pathname
       .split("/")
       .filter(Boolean)
@@ -29,7 +33,10 @@
 
     if (host.endsWith(".github.io")) {
       const owner = host.split(".")[0];
-      const repo = parts.length ? parts[0] : `${owner}.github.io`;
+      const repo = parts.length
+        ? parts[0]
+        : `${owner}.github.io`;
+
       return { owner, repo };
     }
 
@@ -45,6 +52,10 @@
     throw new Error("Unable to identify GitHub repository.");
   }
 
+  // ----------------------------------
+  // LOAD FILES FROM GITHUB
+  // ----------------------------------
+
   async function getFolderFiles(owner, repo, folder) {
     const url =
       `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${folder}?ref=main`;
@@ -58,6 +69,7 @@
 
     if (!response.ok) {
       if (response.status === 404) return [];
+
       throw new Error(`Unable to access ${folder} folder.`);
     }
 
@@ -68,16 +80,25 @@
       : [];
   }
 
+  // ----------------------------------
+  // SHUFFLE PHOTOS
+  // ----------------------------------
+
   function shuffle(items) {
     const copy = [...items];
 
     for (let i = copy.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
+
       [copy[i], copy[j]] = [copy[j], copy[i]];
     }
 
     return copy;
   }
+
+  // ----------------------------------
+  // PHOTO SLIDESHOW
+  // ----------------------------------
 
   function showPhoto(index) {
     if (!photos.length) return;
@@ -96,7 +117,10 @@
 
     incoming.onerror = () => {
       console.error("Image failed:", src);
-      if (photos.length > 1) showPhoto(current + 1);
+
+      if (photos.length > 1) {
+        showPhoto(current + 1);
+      }
     };
 
     incoming.src = src;
@@ -117,43 +141,38 @@
       `${String(current + 1).padStart(2, "0")} / ${String(photos.length).padStart(2, "0")}`;
   }
 
-  async function startMusic() {
-    if (!audioReady || !music.src) return;
-
-    try {
-      await music.play();
-      audioUnlocked = true;
-      console.log("Wedding music is playing!");
-      removeMusicPrompt();
-    } catch (error) {
-      console.log("Browser blocked autoplay. Waiting for user interaction.");
-      showMusicPrompt();
-    }
-  }
+  // ----------------------------------
+  // MUSIC PROMPT
+  // ----------------------------------
 
   function showMusicPrompt() {
     if (document.getElementById("musicPrompt")) return;
 
-    const prompt = document.createElement("div");
+    const prompt = document.createElement("button");
+
     prompt.id = "musicPrompt";
+    prompt.type = "button";
     prompt.textContent = "♫  TAP ANYWHERE TO ENABLE WEDDING MUSIC";
 
     Object.assign(prompt.style, {
       position: "fixed",
-      zIndex: "9999",
+      zIndex: "99999",
       bottom: "22px",
       left: "50%",
       transform: "translateX(-50%)",
-      padding: "12px 18px",
-      background: "rgba(23,37,31,.85)",
+      padding: "14px 20px",
+      background: "rgba(23,37,31,.92)",
       color: "#fff",
       border: "1px solid rgba(232,203,148,.7)",
-      fontSize: "10px",
+      fontSize: "11px",
       letterSpacing: "1.5px",
       textAlign: "center",
       whiteSpace: "nowrap",
-      cursor: "pointer"
+      cursor: "pointer",
+      pointerEvents: "auto"
     });
+
+    prompt.addEventListener("click", startMusicFromGesture);
 
     document.body.appendChild(prompt);
   }
@@ -162,20 +181,62 @@
     document.getElementById("musicPrompt")?.remove();
   }
 
-  function unlockMusic() {
-    if (audioUnlocked || !audioReady) return;
+  // ----------------------------------
+  // START MUSIC DIRECTLY FROM USER TAP
+  // ----------------------------------
 
-    startMusic();
+  function startMusicFromGesture() {
+    if (!music || !music.src || audioUnlocked) return;
+
+    music.play()
+      .then(() => {
+        audioUnlocked = true;
+
+        removeMusicPrompt();
+
+        console.log("Wedding music started successfully!");
+      })
+      .catch(error => {
+        console.error("Music playback failed:", error);
+
+        showMusicPrompt();
+      });
   }
 
-  // A single tap/click enables audio if the browser blocks autoplay.
-  document.addEventListener("pointerdown", unlockMusic);
-  document.addEventListener("keydown", unlockMusic);
+  // ----------------------------------
+  // DETECT USER INTERACTION
+  // ----------------------------------
+
+  function handleUserInteraction(event) {
+    if (audioUnlocked || !music || !music.src) return;
+
+    // Do not interfere with existing music controls.
+    if (
+      event.target.closest(
+        "#musicToggle, #music-toggle, .music-toggle, [data-music-toggle]"
+      )
+    ) {
+      return;
+    }
+
+    startMusicFromGesture();
+  }
+
+  document.addEventListener("pointerdown", handleUserInteraction);
+  document.addEventListener("keydown", handleUserInteraction);
+
+  // ----------------------------------
+  // ERROR DISPLAY
+  // ----------------------------------
 
   function showError(message) {
     loadingMessage.textContent = message;
     loadingMessage.classList.add("error");
   }
+
+  // ----------------------------------
+  // INITIALIZE WEBSITE
+  // ----------------------------------
 
   async function start() {
     try {
@@ -186,13 +247,16 @@
         getFolderFiles(owner, repo, "music")
       ]);
 
+      // Load photographs.
       const imageUrls = imageFiles
         .filter(file => IMAGE_EXTENSIONS.test(file.name))
         .map(file => file.download_url)
         .filter(Boolean);
 
       if (!imageUrls.length) {
-        throw new Error("No photographs found in the photos folder.");
+        throw new Error(
+          "No photographs found in the photos folder."
+        );
       }
 
       photos = shuffle(imageUrls);
@@ -206,7 +270,7 @@
         showPhoto(current + 1);
       }, INTERVAL);
 
-      // Automatically detect music inside music folder.
+      // Find music file.
       const audioFile = audioFiles.find(file =>
         AUDIO_EXTENSIONS.test(file.name)
       );
@@ -219,22 +283,28 @@
         music.volume = 0.8;
         music.preload = "auto";
 
-        music.addEventListener("canplay", () => {
-          audioReady = true;
-          startMusic();
-        }, { once: true });
+        music.addEventListener(
+          "canplay",
+          () => {
+            console.log("Wedding music is ready.");
+            showMusicPrompt();
+          },
+          { once: true }
+        );
 
         music.addEventListener("error", () => {
-          console.error("Unable to load audio:", music.error);
+          console.error(
+            "Unable to load audio:",
+            music.error
+          );
         });
 
         music.load();
 
-        // Try autoplay immediately.
-        startMusic();
-
       } else {
-        console.warn("No supported audio file found in music folder.");
+        console.warn(
+          "No supported audio file found in music folder."
+        );
       }
 
     } catch (error) {
@@ -244,4 +314,5 @@
   }
 
   start();
+
 })();
